@@ -255,6 +255,7 @@ body.drive-on .flag{display:none}
 .drive-card{grid-column:1/-1;margin-bottom:18px;border-color:var(--a-soft)}.drive-card h2{margin-top:0}
 .sheetbar .btn.sm{margin-left:auto}
 @media (max-width:560px){.brand .sync{font-size:0;letter-spacing:0;padding:0;width:22px;height:22px;border:0;display:inline-flex;align-items:center;justify-content:center;flex:none}.brand .sync::before{content:'';display:block;width:8px;height:8px;border-radius:50%;margin:0;background:#4E7D5B}.brand .sync.guardando::before{background:#C9B8A8}.brand .sync.err::before{background:var(--a)}.brand .sync.offline::before{background:#C99A3E}.brand .sync[hidden]{display:none}}
+.pin-card{margin-bottom:18px}.pin-card h2{margin-top:0}.pin-card .fields{grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:700px){.pin-card .fields{grid-template-columns:1fr}}
 
 </style>
 </head>
@@ -461,7 +462,7 @@ function intro(v){const M=MODES()[v];return `<div class="intro"><div><h2>${M.tit
 function viewLogin(){const P=S.pros[0];if(!S.login)S.login={id:P.id,val:''};const L=S.login;
   return `<div class="card login">${window.__LOGO__?`<img class="loglogo" src="${window.__LOGO__}" alt="Priscila Belén Jose · Psicóloga" width="210" height="210">`:''}<h2>Hola, Priscila</h2>
   <p class="small muted">Ingresá tu PIN para ver tu agenda y las historias clínicas. La app recuerda la sesión en este celular o compu hasta que toques "Bloquear".</p>
-  <div class="pin"><p class="small muted">PIN de prueba: ${P.pin}</p><div class="pindots" aria-label="${L.val.length} de 4 dígitos">${[0,1,2,3].map(i=>`<i class="${i<L.val.length?'on':''}"></i>`).join('')}</div>
+  <div class="pin">${P.pin==='1234'?`<p class="small muted">PIN de prueba: 1234</p>`:''}<div class="pindots" aria-label="${L.val.length} de 4 dígitos">${[0,1,2,3].map(i=>`<i class="${i<L.val.length?'on':''}"></i>`).join('')}</div>
   <div class="pinpad">${['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<button type="button" class="btn" data-act="pin" data-v="${k}" aria-label="${k==='⌫'?'Borrar':k}">${k}</button>`:'<span></span>').join('')}</div></div>
 </div>`;}
 
@@ -639,7 +640,7 @@ function misTurnosHTML(){const M=S.mis,tel=M.tel.replace(/\D/g,''),ahora=Date.no
 
 /* configuración */
 function viewConfig(){const c=S.cfg;S.cfgPro=S.user.id;const P=proBy(S.cfgPro);
-  return `${intro('config')}${driveCardHTML()}<div class="owner-grid"><div class="card"><h2>Tus días y horarios de atención</h2>
+  return `${intro('config')}${driveCardHTML()}${pinCardHTML()}<div class="owner-grid"><div class="card"><h2>Tus días y horarios de atención</h2>
   ${[1,2,3,4,5,6,0].map(d=>{const r=P.horarios[d]||[];const man=r.find(q=>toMin(q[0])<13*60),tar=r.find(q=>q!==man);const [a,b]=man||['',''];const [x,y]=tar||['',''];return `<div class="week"><span class="dn">${cap(DOW[d])}</span><label class="f">Mañana<span class="row" style="flex-wrap:nowrap"><input class="in" type="time" data-h="${d}" data-k="0a" value="${a}"><input class="in" type="time" data-h="${d}" data-k="0b" value="${b}"></span></label><label class="f">Tarde<span class="row" style="flex-wrap:nowrap"><input class="in" type="time" data-h="${d}" data-k="1a" value="${x}"><input class="in" type="time" data-h="${d}" data-k="1b" value="${y}"></span></label><button class="x" data-act="hclear" data-v="${d}">No atiendo</button></div>`;}).join('')}
   <div class="fields"><label class="f">Duración de la sesión (min)<input class="in" data-pc2="dur" inputmode="numeric" value="${P.dur}"></label><label class="f">Pausa entre sesiones (min)<input class="in" data-pc2="pausa" inputmode="numeric" value="${P.pausa}"></label></div>
   <label class="f">Días que no atendés (vacaciones, feriados)<span class="row"><input class="in" type="date" id="bq" style="max-width:190px"><button class="btn sm" data-act="bqAdd">Agregar</button></span></label>
@@ -759,6 +760,10 @@ document.addEventListener('click',async e=>{
    case 'syncRetry':drSync();break;
    case 'drDesc':openModal(`<h2>¿Desconectar este dispositivo?</h2><p>Los datos siguen guardados en Drive. Este dispositivo deja de sincronizar hasta que vuelvas a pegar el código de conexión.</p><div class="row"><button class="btn primary" data-act="drDescOk">Desconectar</button><button class="btn" data-act="close">Cancelar</button></div>`);break;
    case 'drDescOk':drDesconectar();closeModal();render();toast('Dispositivo desconectado del Drive.');break;
+   case 'pinCambiar':{const P=proBy(S.user.id),v=k=>(($(k)||{}).value||'').trim();const a=v('pinA'),n=v('pinN'),r=v('pinR');
+     if(a!==P.pin){toast('El PIN actual no es correcto.');break;}if(!/^\d{4}$/.test(n)){toast('El PIN nuevo tiene que tener 4 números.');break;}
+     if(n!==r){toast('Los dos PIN nuevos no coinciden.');break;}if(n===P.pin){toast('El PIN nuevo es igual al actual.');break;}
+     P.pin=n;save();render();toast(DR.con?'PIN cambiado. También queda cambiado en tus otros dispositivos.':'PIN cambiado.');break;}
    case 'logout':S.user=null;S.login=null;save();render();toast('App bloqueada.');break;
    /* agenda */
    case 'agPro':S.agPro=v;primerDiaConHorario(v);render();break;
@@ -926,6 +931,13 @@ async function drConectar(con){const g=await drPedir(con,'get');if(!g.ok)throw n
   try{localStorage.setItem(DKEY,JSON.stringify(con));}catch(e){}drGuardarBase();
   aplicar(local);await drSync();return !!g.state;}
 function drDesconectar(){DR.con=null;DR.base=null;DR.rev=0;DR.hojas={};clearTimeout(DR.t);try{localStorage.removeItem(DKEY);localStorage.removeItem(BKEY);}catch(e){}drEstado('off');}
+function pinCardHTML(){const def=proBy(S.user.id).pin==='1234';
+  return `<div class="card pin-card"><h2>PIN para entrar</h2>
+  <p>${def?'Todavía usás el PIN de prueba (1234), que aparece escrito en la pantalla de entrada. Cambialo por uno tuyo.':'Es el PIN de 4 números que te pide la app al abrirla.'}</p>
+  <div class="fields"><label class="f">PIN actual<input class="in" id="pinA" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
+  <label class="f">PIN nuevo<input class="in" id="pinN" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+  <label class="f">Repetí el PIN nuevo<input class="in" id="pinR" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label></div>
+  <div class="row"><button class="btn primary" data-act="pinCambiar">Cambiar PIN</button></div></div>`;}
 function driveCardHTML(){
   if(!DR.con)return `<div class="card drive-card"><h2>Google Drive del consultorio</h2>
     <p>Conectá el Drive para que todo quede guardado en tu cuenta de Google y puedas usar la app desde el celular y la compu con los mismos datos. Mientras no esté conectado, lo que cargás queda solo en este dispositivo.</p>
