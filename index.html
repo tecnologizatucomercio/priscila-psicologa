@@ -256,6 +256,12 @@ body.drive-on .flag{display:none}
 .sheetbar .btn.sm{margin-left:auto}
 @media (max-width:560px){.brand .sync{font-size:0;letter-spacing:0;padding:0;width:22px;height:22px;border:0;display:inline-flex;align-items:center;justify-content:center;flex:none}.brand .sync::before{content:'';display:block;width:8px;height:8px;border-radius:50%;margin:0;background:#4E7D5B}.brand .sync.guardando::before{background:#C9B8A8}.brand .sync.err::before{background:var(--a)}.brand .sync.offline::before{background:#C99A3E}.brand .sync[hidden]{display:none}}
 .pin-card{margin-bottom:18px}.pin-card h2{margin-top:0}.pin-card .fields{grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:700px){.pin-card .fields{grid-template-columns:1fr}}
+.entacts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.edtag{color:var(--a);font-style:italic}
+.editbox{border-left:2px solid var(--a);padding-left:12px;margin:6px 0}
+details.prev{margin:4px 0 6px}details.prev summary{cursor:pointer;font-size:13px;color:var(--a);text-decoration:underline;text-underline-offset:3px}
+.prevv{background:var(--surface-2);border-radius:10px;padding:8px 12px;margin-top:8px}.prevv dl{opacity:.85}
+.archbar{background:var(--a-soft);color:var(--a);border-radius:10px;padding:10px 14px;font-size:14px;margin:10px 0}
 
 </style>
 </head>
@@ -442,7 +448,7 @@ function msjLink(t){const p=pac(t.pid),v=viaDe(p),hoy=t.fecha===ymd(new Date());
 /* ---------- vistas ---------- */
 function MODES(){return {
  agenda:{tab:'Agenda',title:'Tu agenda',intro:'Das los turnos desde acá, en los horarios libres. Desde cada turno entrás a la sesión, le mandás el link al paciente por WhatsApp, marcás si se conectó y abrís su historia.'},
- pacientes:{tab:'Pacientes',title:'Historia clínica de cada paciente',intro:'Cada paciente tiene su propia planilla en tu Google Drive. Lo escrito no se borra ni se edita: si hay que corregir, se agrega una aclaración con fecha.'},
+ pacientes:{tab:'Pacientes',title:'Historia clínica de cada paciente',intro:'Cada paciente tiene su propia planilla en tu Google Drive. Cada registro se puede editar durante 24 horas, y queda guardada la versión anterior. Después, las correcciones se agregan como aclaración con fecha.'},
  avisos:{tab:'Avisos',title:'Cancelaciones',intro:'Los turnos que cancelaste, con el aviso que le llegó al paciente. Desde acá le podés escribir por WhatsApp con un toque.'},
  cobros:{tab:'Cobros',title:'Cobros por sesión',intro:'Quién pagó cada sesión y quién debe. Le pedís el pago por WhatsApp con tus datos para transferir, y registrás cuando te llega.'},
  turnos:{tab:'Tu página de turnos',title:'Lo que ve el paciente para reservar',intro:'Un link que compartís en Instagram y WhatsApp. El paciente ve solo tus horarios libres, elige día y hora, y reserva. Desde el mismo link puede cancelar su turno.'},
@@ -488,7 +494,7 @@ function slotHTML(s){
   a+=`<button class="btn sm" data-act="ficha" data-v="${t.pid}">Historia</button>`;
   if(vivo)a+=`<button class="x" data-act="cxAbrir" data-id="${t.id}">Cancelar</button>`;
   return `<li class="slot"><span class="hr">${t.hora}</span><div class="who"><b>${esc(p?p.nombre:'Paciente')}</b><span class="small muted">${esc(tipoBy(t.tipo).n)} · ${VIAS[viaDe(p)]}${p&&p.tutor?' · adolescente':''}</span><br><span class="pill ${E[1]}">${E[0]}</span>${t.estado==='asistio'?(sal>0?` <span class="pill warn">Falta el pago</span>`:` <span class="pill ok">Pagó</span>`):''}</div><div class="acts">${a}</div></li>`;}
-function darTurnoHTML(h){const pid=agPro(),lista=S.pacientes.filter(p=>p.proId===pid);
+function darTurnoHTML(h){const pid=agPro(),lista=S.pacientes.filter(p=>p.proId===pid&&!p.archivado);
   return `<div class="phone" style="--m:var(--a)"><h2 style="font-size:18px">Dar turno · ${h} h</h2><p class="small muted">${cap(fechaLarga(S.agDay))}</p>
   <label class="f">Paciente<select class="in" id="dt-p">${lista.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}<option value="__nuevo">+ Paciente nuevo…</option></select></label>
   <label class="f" id="dt-nn" ${lista.length?'hidden':''}>Nombre del paciente nuevo<input class="in" id="dt-nombre"></label>
@@ -521,11 +527,11 @@ function viewPacientes(){
     return `${intro('pacientes')}<div class="card"><div class="cardhead"><h2>Pacientes</h2><span class="lock">🔒 Historias clínicas: solo el profesional de cada paciente</span></div><input class="in" id="pq" placeholder="Buscar por nombre" value="${esc(S.q)}" data-q="1" aria-label="Buscar paciente">
     <div class="tablewrap"><table class="det"><thead><tr><th>Paciente</th><th>Profesional</th><th>WhatsApp</th><th>Próximo turno</th></tr></thead><tbody>${list.map(p=>{const nx=S.turnos.filter(t=>t.pid===p.id&&t.fecha>=hoy&&(t.estado==='confirmado'||t.estado==='pendiente')).sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora))[0];
     return `<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(proBy(p.proId).nombre)}</td><td class="num">${esc(p.tel)}</td><td>${nx?`${cap(fechaLarga(nx.fecha))} ${nx.hora} h`:'<span class="muted">—</span>'}</td></tr>`;}).join('')}</tbody></table></div></div>`;}
-  const q=S.q.toLowerCase(),list=visPac().filter(p=>!q||p.nombre.toLowerCase().includes(q)).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  const q=S.q.toLowerCase(),arch=visPac().filter(p=>p.archivado),list=visPac().filter(p=>!!p.archivado===!!S.verArch&&(!q||p.nombre.toLowerCase().includes(q))).sort((a,b)=>a.nombre.localeCompare(b.nombre));
   const p=S.sel&&pac(S.sel);
-  return `${intro('pacientes')}<div class="grid" style="grid-template-columns:minmax(0,0.75fr) minmax(0,1.6fr)"><div class="card"><div class="cardhead"><h2>Tus pacientes</h2><button class="btn sm primary" data-act="nuevoP">+ Nuevo</button></div>
+  return `${intro('pacientes')}<div class="grid" style="grid-template-columns:minmax(0,0.75fr) minmax(0,1.6fr)"><div class="card"><div class="cardhead"><h2>Tus pacientes</h2>${S.verArch?'':'<button class="btn sm primary" data-act="nuevoP">+ Nuevo</button>'}</div>${S.verArch?'<p class="small muted">Pacientes archivados. Sus historias siguen guardadas en Drive.</p>':''}
   <input class="in" id="pq" placeholder="Buscar por nombre" value="${esc(S.q)}" data-q="1" aria-label="Buscar paciente">
-  <ul class="plist">${list.map(x=>`<li><button type="button" class="pbtn" aria-current="${S.sel===x.id}" data-act="ficha" data-v="${x.id}"><span class="av">${iniciales(x.nombre)}</span><span><b>${esc(x.nombre)}</b><small>${S.entradas.filter(e=>e.pid===x.id).length} registros${x.fnac?' · '+edad(x.fnac)+' años':''}</small></span></button></li>`).join('')}</ul></div>
+  <ul class="plist">${list.map(x=>`<li><button type="button" class="pbtn" aria-current="${S.sel===x.id}" data-act="ficha" data-v="${x.id}"><span class="av">${iniciales(x.nombre)}</span><span><b>${esc(x.nombre)}</b><small>${S.entradas.filter(e=>e.pid===x.id).length} registros${x.fnac?' · '+edad(x.fnac)+' años':''}</small></span></button></li>`).join('')}</ul>${S.verArch?(list.length?'':'<p class="empty">No hay pacientes archivados.</p>')+'<button class="x" data-act="verArch">Volver a tus pacientes</button>':(arch.length?`<button class="x" data-act="verArch">Archivados (${arch.length})</button>`:'')}</div>
   <div class="card" id="ficha">${p?fichaHTML(p):S.nuevoP?nuevoPHTML():'<p class="empty">Elegí un paciente para ver su historia clínica, o creá uno nuevo.</p>'}</div></div>`;}
 function nuevoPHTML(){const n=S.nuevoP;return `<h2>Paciente nuevo</h2><div class="fields"><label class="f">Nombre y apellido<input class="in" data-np="nombre" value="${esc(n.nombre)}"></label><label class="f">DNI<input class="in" data-np="dni" inputmode="numeric" value="${esc(n.dni)}"></label><label class="f">Fecha de nacimiento<input class="in" type="date" data-np="fnac" value="${esc(n.fnac)}"></label><label class="f">WhatsApp<input class="in" data-np="tel" inputmode="tel" value="${esc(n.tel)}"></label><label class="f">Email<input class="in" data-np="email" value="${esc(n.email)}"></label><label class="f">Adulto responsable (si es adolescente)<input class="in" data-np="tutor" value="${esc(n.tutor||'')}" placeholder="Nombre y vínculo"></label></div>
   <p class="small muted">Al guardarlo se crea su planilla de historia clínica en tu Google Drive.</p><div class="row"><button class="btn primary" data-act="nuevoPok">Guardar paciente</button><button class="btn" data-act="nuevoPcancel">Cancelar</button></div>`;}
@@ -535,7 +541,7 @@ function fichaHTML(p){
   const tabsF=[['historia','Historia'],['nueva','Nuevo registro'],['informes','Informes'],['drive','Planilla de Drive'],['pagos','Sesiones y pagos'],['sesion','Sesión online']];
   const body={historia:()=>historiaHTML(p,ents),nueva:()=>nuevaHTML(p),informes:()=>informesHTML(p),drive:()=>driveHTML(p,ents),pagos:()=>pagosPacHTML(p,tur),sesion:()=>sesionHTML(p)}[S.ftab]||(()=>'');
   return `<div class="fhead"><span class="av">${iniciales(p.nombre)}</span><div style="flex:1;min-width:180px"><h2>${esc(p.nombre)}</h2><span class="small muted">${p.fnac?edad(p.fnac)+' años · ':''}${p.dni?'DNI '+esc(p.dni)+' · ':''}${ents.length} registros · desde ${fechaCorta(p.alta)}</span>${p.tutor?`<br><span class="small">Adulto responsable: <b>${esc(p.tutor)}</b></span>`:''}<br><span class="small">Sesión por <b>${VIAS[viaDe(p)]}</b></span>${prox?`<br><span class="small">Próximo turno: <b>${fechaLarga(prox.fecha)} ${prox.hora} h</b></span>`:''}</div>
-  <div class="row">${entrarHTML(p)}<button class="btn sm" data-act="pdf" data-v="${p.id}">Historia completa en PDF</button></div></div>
+  <div class="row">${p.archivado?'':entrarHTML(p)}<button class="btn sm" data-act="pdf" data-v="${p.id}">Historia completa en PDF</button>${p.archivado?`<button class="btn sm" data-act="desarchivar" data-v="${p.id}">Recuperar paciente</button>`:ents.length?`<button class="btn sm ghost" data-act="archivar" data-v="${p.id}">Archivar paciente</button>`:`<button class="btn sm ghost" data-act="eliminarP" data-v="${p.id}">Eliminar paciente</button>`}</div></div>${p.archivado?`<p class="archbar">Paciente archivado el ${fechaCorta(p.archivado)}. No aparece en tu lista ni en la agenda. Su historia sigue guardada.</p>`:''}
   <div class="ftabs" role="tablist">${tabsF.map(([k,n])=>`<button class="ftab" role="tab" aria-selected="${S.ftab===k}" data-act="ftab" data-v="${k}">${n}</button>`).join('')}</div>${body()}`;}
 const tagDe=e=>e.tipo==='Dictado'?'<span class="tag dict">Dictado</span>':e.tipo==='Aclaración'?'<span class="tag acl">Aclaración</span>':e.tipo==='Odontograma'?'<span class="tag odo">Odontograma</span>':e.tipo==='Informe'?'<span class="tag inf">Informe</span>':'<span class="tag">Manual</span>';
 function sesionHTML(p){const v=viaDe(p);
@@ -543,20 +549,26 @@ function sesionHTML(p){const v=viaDe(p);
   <div class="opts">${Object.entries(VIAS).map(([k,n])=>`<button type="button" class="opt" aria-pressed="${v===k}" data-act="via" data-v="${k}" data-id="${p.id}"><b>${n}</b><small>${k==='whatsapp'?'Lo llamás a su WhatsApp a la hora del turno.':k==='zoom'?'Usa tu link de Zoom, salvo que le pongas uno propio.':'Usa tu link de Meet, salvo que le pongas uno propio.'}</small></button>`).join('')}</div>
   ${v!=='whatsapp'?`<label class="f">Link propio para este paciente (opcional)<input class="in" data-vl="${p.id}" value="${esc(p.link||'')}" placeholder="${esc(v==='zoom'?S.cfg.linkZoom:S.cfg.linkMeet)}"></label>`:''}
   <p class="small">${v==='whatsapp'?`Su WhatsApp: <b>${esc(p.tel)}</b>`:`Link que le llega: <b class="brk">${esc(linkDe(p)||'—')}</b>`}</p>`;}
+const DIA_ED=24*3600000;
+const editable=e=>e.tipo!=='Informe'&&e.tipo!=='Odontograma'&&Date.now()-e.t<DIA_ED;
+function editHTML(e){return `<div class="editbox">${e.campos.map((c,i)=>`<div class="field"><span class="lab"><label for="ev-${i}">${esc(c.n)}</label></span><textarea class="in" id="ev-${i}" data-ev="${i}" rows="${Math.min(8,Math.max(2,Math.ceil(String(c.v||'').length/70)))}">${esc(c.v||'')}</textarea></div>`).join('')}
+  <p class="small muted">Al guardar, la versión anterior queda guardada y se ve en "Ver la versión anterior".</p>
+  <div class="row"><button class="btn sm primary" data-act="editOk" data-id="${e.id}">Guardar cambios</button><button class="btn sm" data-act="editCancel">Cancelar</button></div></div>`;}
 function historiaHTML(p,ents){
   if(!ents.length)return `<p class="empty">Todavía no hay registros. Empezá por la pestaña "Nuevo registro".</p>`;
-  return `<p class="small muted">${ents.length} registros, del más nuevo al más viejo. No se pueden editar ni borrar: para corregir, agregás una aclaración.</p><ul class="entries">${ents.map(e=>{const ref=e.ref&&S.entradas.find(x=>x.id===e.ref);
-    return `<li class="entry"><div class="meta">${tagDe(e)}<span>${fechaCorta(e.t)} ${horaDe(e.t)}</span><span>· ${esc(e.autor)}</span>${e.plantilla?`<span>· ${esc(e.plantilla)}</span>`:''}</div>
+  return `<p class="small muted">${ents.length} registros, del más nuevo al más viejo. Cada registro se puede editar durante las 24 horas siguientes a guardarlo, y queda guardada la versión anterior. Después, para corregir, agregás una aclaración.</p><ul class="entries">${ents.map(e=>{const ref=e.ref&&S.entradas.find(x=>x.id===e.ref);
+    return `<li class="entry"><div class="meta">${tagDe(e)}<span>${fechaCorta(e.t)} ${horaDe(e.t)}</span><span>· ${esc(e.autor)}</span>${e.plantilla?`<span>· ${esc(e.plantilla)}</span>`:''}${e.editado?`<span class="edtag">· Editado el ${fechaCorta(e.editado)} ${horaDe(e.editado)}</span>`:''}</div>
     ${ref?`<span class="small muted">Aclara el registro del ${fechaCorta(ref.t)} ${horaDe(ref.t)}</span>`:''}
-    <dl>${e.campos.filter(c=>c.v).map(c=>`<dt>${esc(c.n)}</dt><dd>${esc(c.v)}</dd>`).join('')}</dl>
-    ${S.acl===e.id?`<div class="field"><span class="lab">Aclaración<button type="button" class="mic" data-act="mic" data-target="acl-txt">Dictar</button></span><textarea class="in" id="acl-txt" rows="3" placeholder="Qué querés aclarar o corregir"></textarea><div class="row"><button class="btn sm primary" data-act="aclOk" data-id="${e.id}">Guardar aclaración</button><button class="btn sm" data-act="aclCancel">Cancelar</button></div></div>`:(e.tipo!=='Aclaración'?`<div><button class="x" data-act="acl" data-id="${e.id}">Agregar aclaración</button></div>`:'')}</li>`;}).join('')}</ul>`;}
+    ${S.edit===e.id?editHTML(e):`<dl>${e.campos.filter(c=>c.v).map(c=>`<dt>${esc(c.n)}</dt><dd>${esc(c.v)}</dd>`).join('')}</dl>`}
+    ${(e.hist||[]).length?`<details class="prev"><summary>Ver ${e.hist.length===1?'la versión anterior':'las '+e.hist.length+' versiones anteriores'}</summary>${e.hist.map((h,i)=>`<div class="prevv"><span class="small muted">${i===0?'Versión original':'Versión editada el '+fechaCorta(e.hist[i-1].hasta)+' '+horaDe(e.hist[i-1].hasta)}</span><dl>${h.campos.filter(c=>c.v).map(c=>`<dt>${esc(c.n)}</dt><dd>${esc(c.v)}</dd>`).join('')}</dl></div>`).join('')}</details>`:''}
+    ${S.edit===e.id?'':S.acl===e.id?`<div class="field"><span class="lab">Aclaración<button type="button" class="mic" data-act="mic" data-target="acl-txt">Dictar</button></span><textarea class="in" id="acl-txt" rows="3" placeholder="Qué querés aclarar o corregir"></textarea><div class="row"><button class="btn sm primary" data-act="aclOk" data-id="${e.id}">Guardar aclaración</button><button class="btn sm" data-act="aclCancel">Cancelar</button></div></div>`:`<div class="entacts">${editable(e)?`<button class="x" data-act="edit" data-id="${e.id}">Editar</button><span class="small muted">hasta el ${fechaCorta(e.t+DIA_ED)} ${horaDe(e.t+DIA_ED)}</span>`:''}${e.tipo!=='Aclaración'&&!editable(e)?`<button class="x" data-act="acl" data-id="${e.id}">Agregar aclaración</button>`:''}</div>`}</li>`;}).join('')}</ul>`;}
 function nuevaHTML(p){const F=S.form,pl=plBy(F.pl)||S.plantillas[0];
   return `<div><span class="flabel">Plantilla</span><div class="chips">${S.plantillas.map(x=>chip(x.id===pl.id,`data-act="fpl" data-v="${x.id}"`,esc(x.n))).join('')}</div></div>
   ${pl.campos.map((c,i)=>{const id='fc-'+i,v=F.vals[i]||'';
     if(c.tipo==='opciones')return `<div class="field"><span class="lab">${esc(c.n)}</span><div class="chips">${c.ops.map(o=>chip(v===o,`data-act="fop" data-i="${i}" data-v="${esc(o)}"`,esc(o))).join('')}</div></div>`;
     if(c.tipo==='numero')return `<label class="field"><span class="lab">${esc(c.n)}</span><input class="in" id="${id}" data-fv="${i}" inputmode="decimal" value="${esc(v)}" style="max-width:160px"></label>`;
     return `<div class="field"><span class="lab"><label for="${id}">${esc(c.n)}</label><button type="button" class="mic" data-act="mic" data-target="${id}">Dictar</button></span><textarea class="in" id="${id}" data-fv="${i}" rows="3">${esc(v)}</textarea></div>`;}).join('')}
-  <p class="small muted">Al guardar, se agrega como fila nueva en la planilla de ${esc(p.nombre.split(' ')[0])} con fecha, hora y tu nombre. Después no se puede modificar.</p>
+  <p class="small muted">Al guardar, se agrega como fila nueva en la planilla de ${esc(p.nombre.split(' ')[0])} con fecha, hora y tu nombre. Lo podés editar durante 24 horas; después solo se le puede agregar una aclaración.</p>
   <button class="btn primary big" data-act="guardarEntrada" data-v="${p.id}">Guardar en la historia clínica</button>`;}
 function driveHTML(p,ents){const rows=ents.slice().sort((a,b)=>a.t-b.t),P=proBy(p.proId);
   return `<div class="sheetbar"><span class="file"><span class="gs" aria-hidden="true"></span>HC · ${esc(p.nombre)}</span><span class="muted">Drive del consultorio › Historias clínicas</span>${DR.con&&DR.hojas[p.id]?`<a class="btn sm" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(DR.hojas[p.id])}">Abrir en Drive</a>`:''}<span class="lock">Hoja protegida: solo se agregan filas</span></div>
@@ -695,9 +707,11 @@ function pdfHC(p){const P=proBy(p.proId),ents=S.entradas.filter(e=>e.pid===p.id)
     d.h(`Registros (${ents.length})`);if(!ents.length)d.p('Sin registros.');
     ents.forEach(e=>{const ref=e.ref&&S.entradas.find(x=>x.id===e.ref);d.p(`${fechaCorta(e.t)} ${horaDe(e.t)} · ${e.tipo==='Manual'||e.tipo==='Dictado'?e.plantilla:e.tipo+(e.plantilla&&e.tipo!=='Odontograma'?' · '+e.plantilla:'')}`,{size:10.5,bold:true});
       if(ref)d.p(`Aclara el registro del ${fechaCorta(ref.t)} ${horaDe(ref.t)}`,{size:9,gray:true,indent:12});
-      e.campos.filter(c=>c.v).forEach(c=>d.p(`${c.n}: ${c.v}`,{size:10,indent:12}));d.p(`Registró: ${e.autor}`,{size:8.5,gray:true,indent:12});d.space(4);});
+      e.campos.filter(c=>c.v).forEach(c=>d.p(`${c.n}: ${c.v}`,{size:10,indent:12}));d.p(`Registró: ${e.autor}`,{size:8.5,gray:true,indent:12});
+      if(e.editado){d.p(`Editado el ${fechaCorta(e.editado)} ${horaDe(e.editado)}. Versiones anteriores:`,{size:8.5,gray:true,indent:12});(e.hist||[]).forEach((h,i)=>{d.p(i===0?'Versión original':`Versión del ${fechaCorta(e.hist[i-1].hasta)} ${horaDe(e.hist[i-1].hasta)}`,{size:8.5,gray:true,indent:20});h.campos.filter(c=>c.v).forEach(c=>d.p(`${c.n}: ${c.v}`,{size:8.5,gray:true,indent:20}));});}
+      d.space(4);});
     d.sign(P.nombre,`${P.titulo} · ${P.mat}`,`Emitido el ${fechaCorta(Date.now())}`);
-    d.space(8);d.p('Cada registro conserva su fecha, hora y autor, y no puede modificarse; las correcciones se agregan como aclaraciones (Ley 26.529).',{size:8,gray:true});});}
+    d.space(8);d.p('Cada registro conserva su fecha, hora y autor, y solo puede editarse durante las 24 horas siguientes, conservando las versiones anteriores; después las correcciones se agregan como aclaraciones (Ley 26.529).',{size:8,gray:true});});}
 function pdfInforme(e){const p=pac(e.pid),P=proBy(p.proId),get=n=>(e.campos.find(c=>c.n===n)||{}).v||'';
   return pdfDoc(`${ESP.informeTitulo} · ${p.nombre} · Confidencial`,d=>{
     d.title(ESP.informeTitulo);cabecera(d,P);
@@ -764,6 +778,23 @@ document.addEventListener('click',async e=>{
      if(a!==P.pin){toast('El PIN actual no es correcto.');break;}if(!/^\d{4}$/.test(n)){toast('El PIN nuevo tiene que tener 4 números.');break;}
      if(n!==r){toast('Los dos PIN nuevos no coinciden.');break;}if(n===P.pin){toast('El PIN nuevo es igual al actual.');break;}
      P.pin=n;save();render();toast(DR.con?'PIN cambiado. También queda cambiado en tus otros dispositivos.':'PIN cambiado.');break;}
+   case 'edit':S.edit=id;S.acl=null;render();setTimeout(()=>{const t=document.querySelector('[data-ev]');if(t)t.focus();},30);break;
+   case 'editCancel':S.edit=null;render();break;
+   case 'editOk':{const e=S.entradas.find(x=>x.id===id);if(!e)break;if(!editable(e)){S.edit=null;render();toast('Pasaron las 24 horas: ahora solo se puede agregar una aclaración.');break;}
+     const nuevos=e.campos.map((c,i)=>{const el=document.querySelector(`[data-ev="${i}"]`);return {n:c.n,v:el?String(el.value).trim():c.v};});
+     if(!nuevos.some(c=>c.v)){toast('El registro no puede quedar vacío.');break;}
+     if(J(nuevos)===J(e.campos)){S.edit=null;render();break;}
+     const ahora=Date.now();e.hist=(e.hist||[]).concat([{campos:e.campos,hasta:ahora}]);e.campos=nuevos;e.editado=ahora;S.edit=null;save();render();toast('Registro editado. La versión anterior quedó guardada.');break;}
+   case 'verArch':S.verArch=!S.verArch;S.sel=null;S.nuevoP=null;render();break;
+   case 'archivar':{const p=pac(v),hoy=ymd(new Date()),fut=S.turnos.filter(t=>t.pid===v&&t.fecha>=hoy&&(t.estado==='confirmado'||t.estado==='pendiente')).length;
+     openModal(`<h2>¿Archivar a ${esc(p.nombre)}?</h2><p>Deja de aparecer en tu lista de pacientes y en la agenda. Su historia clínica sigue guardada en Drive y la podés recuperar cuando quieras desde "Archivados".</p>${fut?`<p><b>Tiene ${fut} ${fut===1?'turno próximo':'turnos próximos'}: se ${fut===1?'saca':'sacan'} de la agenda.</b></p>`:''}<div class="row"><button class="btn primary" data-act="archivarOk" data-v="${v}">Archivar</button><button class="btn" data-act="close">Cancelar</button></div>`);break;}
+   case 'archivarOk':{const p=pac(v),hoy=ymd(new Date());const fuera=new Set(S.turnos.filter(t=>t.pid===v&&t.fecha>=hoy&&(t.estado==='confirmado'||t.estado==='pendiente')).map(t=>t.id));
+     S.turnos=S.turnos.filter(t=>!fuera.has(t.id));S.avisos=S.avisos.filter(a=>!fuera.has(a.turnoId));p.archivado=Date.now();S.sel=null;closeModal();save();render();toast('Paciente archivado.');break;}
+   case 'desarchivar':{const p=pac(v);delete p.archivado;S.verArch=false;S.sel=v;save();render();toast('Paciente recuperado.');break;}
+   case 'eliminarP':{const p=pac(v);if(S.entradas.some(e=>e.pid===v)){toast('Tiene registros: se puede archivar, no eliminar.');break;}
+     openModal(`<h2>¿Eliminar a ${esc(p.nombre)}?</h2><p>No tiene registros en su historia clínica, así que se borra del todo, junto con sus turnos. No se puede deshacer.</p><div class="row"><button class="btn primary" data-act="eliminarPok" data-v="${v}">Eliminar</button><button class="btn" data-act="close">Cancelar</button></div>`);break;}
+   case 'eliminarPok':{if(S.entradas.some(e=>e.pid===v)){closeModal();break;}const fuera=new Set(S.turnos.filter(t=>t.pid===v).map(t=>t.id));
+     S.turnos=S.turnos.filter(t=>!fuera.has(t.id));S.avisos=S.avisos.filter(a=>!fuera.has(a.turnoId));S.pacientes=S.pacientes.filter(p=>p.id!==v);S.sel=null;closeModal();save();render();toast('Paciente eliminado.');break;}
    case 'logout':S.user=null;S.login=null;save();render();toast('App bloqueada.');break;
    /* agenda */
    case 'agPro':S.agPro=v;primerDiaConHorario(v);render();break;
@@ -778,7 +809,7 @@ document.addEventListener('click',async e=>{
    case 'cobrar':{const t=S.turnos.find(x=>x.id===id);if(t)openModal(cobroHTML(t));break;}
    case 'cobrarOk':{const t=S.turnos.find(x=>x.id===id);if(!t)break;const sal=saldoTurno(t);t.pagado=(t.pagado||0)+sal;t.pagos=(t.pagos||[]).concat([{m:v,v:sal,t:Date.now()}]);save();closeModal();render();toast(`Pago registrado: ${fmt(sal)} por ${v.toLowerCase()}.`);break;}
    /* pacientes */
-   case 'ficha':S.sel=v;S.nuevoP=null;S.acl=null;S.inf=null;S.ftab='historia';S.form={pl:S.plantillas[0].id,vals:{},dict:false};S.odo.state=null;S.view='pacientes';render();break;
+   case 'ficha':S.sel=v;S.nuevoP=null;S.acl=null;S.edit=null;S.inf=null;S.ftab='historia';S.form={pl:S.plantillas[0].id,vals:{},dict:false};S.odo.state=null;S.view='pacientes';render();break;
    case 'ftab':S.ftab=v;S.acl=null;render();break;
    case 'nuevoP':S.sel=null;S.nuevoP={nombre:'',dni:'',fnac:'',tel:'',email:'',tutor:''};render();break;
    case 'nuevoPcancel':S.nuevoP=null;render();break;
